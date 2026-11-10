@@ -8,6 +8,13 @@ and [roadmap](../../../ROADMAP.md) for port-first priorities and present evidenc
 
 Research date: 2026-09-11. Priority: P0 for sessions. All lifecycle sequences below are proposed VT7 designs, not existing session code.
 
+Follow-up, 2026-11-10: I reviewed
+[VSoft.Process PR #18](https://github.com/VSoftTechnologies/VSoft.Process/pull/18).
+The [dated assessment](2026-11-10-windows7-process-cleanup-vsoft-pr18.md) maps its
+job-assignment and cleanup findings to required P02 coverage before 1.0. It
+records the current WinPTY boundary and the external PR's test limits without
+changing this September research's original scope.
+
 ## Process creation contract
 
 CreateProcessW may modify its command-line buffer. Passing an explicit executable path avoids ambiguity in the first command-line token. Windows 7 also has a documented exception in which standard handles are inherited even when bInheritHandles is FALSE. This needs an explicit test in the host/agent launch path. [1]

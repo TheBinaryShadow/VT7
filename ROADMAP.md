@@ -35,6 +35,12 @@ fixes, exact package identities, and the evidence behind each acceptance.
 Each linked milestone keeps its detailed checklist and evidence. I will update
 those requirements in their own files instead of repeating the full history here.
 
+Before 1.0, P02 must cover local child-process cleanup under inherited Windows 7
+jobs, surviving grandchildren, detached children, and unexpected host/agent exit.
+[VSoft.Process PR #18](https://github.com/VSoftTechnologies/VSoft.Process/pull/18)
+is a reference for these cases. The [assessment and required matrix](doc/vt7/research/2026-11-10-windows7-process-cleanup-vsoft-pr18.md)
+feed Milestones 3C and 6; SL01.3 remains the current testing task.
+
 ## Required before polish
 
 | Workstream | Required outcome |
@@ -103,7 +109,8 @@ VT7 1.0 is complete only when all of the following are true:
   remote applications.
 - Local-console acceptance independently passes the required shell/native-app
   corpus, input/IME, colors and text preserved by the selected console path,
-  interrupts, resize, and clean shutdown. The capability ledger publishes
+  interrupts, resize, and clean shutdown, including P02's inherited-job and
+  child-process cleanup matrix. The capability ledger publishes
   measured transport limits; unresolved required workflow failures block
   acceptance until fixed or explicitly reconsidered, not silently waived.
 - Selection, copy, search, IME geometry, and native accessible text agree with

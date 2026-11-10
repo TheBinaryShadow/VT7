@@ -298,6 +298,12 @@ with documented fidelity, not merely a visible prompt.
 - [ ] Exercise spawn/read/write/resize cancellation, agent or child failure,
   final-output drain, restart, and forced termination (P02). Include child trees
   and inherited jobs; document Windows 7 containment/breakaway limits explicitly.
+  Cover allowed/denied breakaway, an intermediate parent exiting before its
+  grandchild, intentional detachment or a separate console, host/agent crash or
+  forced exit, cleanup access failures, and isolation between sessions. Define
+  which children should outlive the session before judging survivors. Follow the
+  [PR #18 assessment and P02 matrix](../research/2026-11-10-windows7-process-cleanup-vsoft-pr18.md#required-p02-coverage-before-10).
+  These checks are required before 1.0; current SSH stall testing continues.
 - [ ] Prove bounded shutdown and queue growth, no cross-session input/replies,
   no callbacks after destruction, and a responsive dispatcher under output.
 - [ ] Add privacy-aware diagnostics and deterministic session/host-action

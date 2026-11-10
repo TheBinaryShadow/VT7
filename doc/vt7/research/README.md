@@ -21,6 +21,9 @@ follow-up notes, including the original font experiments and WARP investigation.
 
 ## Research by subsystem
 
+Later follow-up: [Windows 7 process cleanup and VSoft.Process PR #18](2026-11-10-windows7-process-cleanup-vsoft-pr18.md)
+records the 2026-11-10 assessment and required pre-1.0 P02 cleanup matrix.
+
 | Subsystem | Research |
 | --- | --- |
 | Windows baseline, loader, runtime and distribution | [01-platform-loader-runtime.md](01-platform-loader-runtime.md) |

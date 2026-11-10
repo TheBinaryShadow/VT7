@@ -19,6 +19,11 @@ hardening and release review repeat as the product approaches 1.0.
 - [ ] Consolidate and extend the parser, buffer, renderer, input, settings, PTY,
   SSH, accessibility, and output-policy regression suites developed in each
   milestone. This is not their first implementation stage.
+- [ ] Qualify [P02's local-process cleanup matrix](../research/2026-11-10-windows7-process-cleanup-vsoft-pr18.md#required-p02-coverage-before-10)
+  in the assembled product on Windows 7, including the legacy runtime tier.
+  Verify inherited-job policies, child/grandchild lifetimes, host/agent failure,
+  cleanup access failures, and isolation across real tabs/panes. Record intended
+  survivors and measured containment limits before closing the 1.0 gate.
 - [ ] Verify opt-in diagnostic privacy, redaction, exact run/package manifests,
   and bounded resource behavior across the assembled product.
 - [ ] Add crash reporting artifacts that users can attach manually.

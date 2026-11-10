@@ -1,6 +1,6 @@
 # Development handoff
 
-Updated: 2026-10-13. Current source: **0.16.0 / native ABI 11**.
+Updated: 2026-11-10. Current source: **0.16.0 / native ABI 11**.
 
 **The next step is paired SL01.3 testing on LEOPARD, NESSY, and TURTLE.**
 The candidate is issued and locally checked. I have not yet recorded its
@@ -55,6 +55,7 @@ exact issued copy.
 | Known hosts | KH01.1-KH01.5 accepted in their recorded scopes, including paired certificate evidence. |
 | SSH lifecycle | SL01.1 and bounded SL01.2 accepted on all three machines. SL01.2 has 24 passing target stages and my live checks, including the unknown-key decision wait. |
 | SSH limits | Hard real DNS completion/shutdown bounds, partial/stalled I/O, final drain, silent-loss policy, rekey, and nonzero remote exit status remain open. Cancellation still joins synchronous work. |
+| Local cleanup | P02 must qualify inherited Windows 7 jobs, child/grandchild lifetimes, and host/agent failure before 1.0. See the [PR #18 assessment](research/2026-11-10-windows7-process-cleanup-vsoft-pr18.md). SL01.3 remains the active test. |
 | Text and UI | UT01, UI01, and SSHUX01 are required before polish. The present dialogs and viewport/Diagnostics tabs are development UI. |
 | WARP | REL01 permits continued development; it does not turn the original budget failures into passes. |
 
