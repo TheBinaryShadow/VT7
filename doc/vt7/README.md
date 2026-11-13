@@ -19,7 +19,7 @@ in the linked records. Start with the page that answers the question at hand.
 
 - **SL01.3:** [design](architecture/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md)
   and [candidate record](validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md).
-  Local checks pass; paired Windows 7 acceptance is pending.
+  Accepted on LEOPARD, NESSY and TURTLE after 51 stages and 36 paired cases.
 - **UT01:** [Unicode, rendering, and font fallback plan](architecture/2026-10-05-upstream-text-and-font-parity-plan.md).
   Required current-upstream capability parity before polish and 1.0.
 - **UI01 / SSHUX01:** [final tab, profile, and terminal SSH contract](architecture/2026-09-25-pre-1-0-ui-and-terminal-ssh-contract.md).

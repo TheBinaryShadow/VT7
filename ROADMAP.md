@@ -10,10 +10,12 @@ not close its entire milestone.
 
 ## Current work
 
-**SL01.3 is ready for target testing.** The 0.16.0 candidate adds twelve real
-SSH authentication/PTY stall cases. Local checks pass; paired Windows 7
-client/server acceptance is pending. SL01.1, bounded SL01.2, and KH01.1-KH01.5
-are accepted within their recorded scopes.
+**SL01.3 is accepted on all three Windows 7 machines.** The 0.16.0 candidate
+passes 51 self-test/main-test stages and 36 paired authentication/PTY stall cases
+across LEOPARD, NESSY and TURTLE. The fixture is shut down. SL01.1, bounded
+SL01.2 and KH01.1-KH01.5 remain accepted within their recorded scopes.
+The broader SL01 lifecycle gate still has open DNS, I/O, rekey and exit-status
+requirements; the next development step is to define its next bounded slice.
 
 The [handoff](doc/vt7/HANDOFF.md) is the place for the current candidate and next
 action. Dated [validation records](doc/vt7/validation/README.md) retain failures,
@@ -39,7 +41,7 @@ Before 1.0, P02 must cover local child-process cleanup under inherited Windows 7
 jobs, surviving grandchildren, detached children, and unexpected host/agent exit.
 [VSoft.Process PR #18](https://github.com/VSoftTechnologies/VSoft.Process/pull/18)
 is a reference for these cases. The [assessment and required matrix](doc/vt7/research/2026-11-10-windows7-process-cleanup-vsoft-pr18.md)
-feed Milestones 3C and 6; SL01.3 remains the current testing task.
+feed Milestones 3C and 6; SL01.3 testing is complete.
 
 ## Required before polish
 

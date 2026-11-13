@@ -1,7 +1,8 @@
 # SSH protocol startup stalls: SL01.3 validation
 
 Date: 2026-10-12. Application 0.16.0, native ABI 11.
-Status: implemented; paired Windows 7 acceptance pending.
+Status: candidate 0.2 accepted on LEOPARD, NESSY and TURTLE on 2026-11-13.
+The broader SL01 lifecycle gate remains open.
 Design: [SL01.3 specification](../architecture/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md).
 Baseline: accepted [SL01.2 candidate 0.4](2026-10-11-ssh-startup-phase-deadlines-sl01-2.md).
 
@@ -114,6 +115,110 @@ artifacts/vt7/packages/VT7-SSH-Lifecycle-SL01-3-0.2-x64-local-logs:
 | PS2 | PS2/ssh-lifecycle-sl01-3-20261012-070056-9982ac81 |
 | CMD | CMD/ssh-lifecycle-sl01-3-20261012-070137-ebb8e363 |
 | extracted-PS2 | extracted-PS2/ssh-lifecycle-sl01-3-20261012-070220-64a1bd70 |
+
+## Windows 7 results so far, 2026-11-13
+
+### LEOPARD
+
+LEOPARD passes candidate 0.2's eight-stage self-test and nine-stage main test
+under Windows PowerShell 2.0 on Windows 7 SP1 x64, .NET Framework 4.8.4110.0
+(release 528049). Both runs verify all 90 package checksums and report the
+issued 0.16.0 host, native, SSH.NET and manifest hashes. All twelve startup-stall
+cases pass, including typed status-255 recovery to the original shell PID.
+
+The matching Debian 13 / Paramiko 3.5.1 server audit passes all twelve cases.
+FixtureId is `26cffb16442f4e488969e3a213946194`; RunId is
+`3d9a89f214124ee4bab0d5eb53826091`. Every case has one request and one closed
+worker. The fixture stopped successfully with a final `fixture-stopped` event
+and no unsettled workers. Uploaded client evidence and the issued helper were
+used for the official audit; the copied server files match their remote hashes.
+
+The Windows runs are `ssh-lifecycle-sl01-3-20261113-034242-5c3c1a0f` (self-test)
+and `ssh-lifecycle-sl01-3-20261113-034609-7c9bcbc5` (main test). Their 23 original
+files and three original server files, audit output, inventory and review are
+preserved under
+`artifacts/vt7/evidence/ssh-lifecycle-sl01-3-win7-0.2-review/LEOPARD`.
+Both inspected PNGs contain the static diagnostic sample. The text scan finds
+no private-key, GitHub-token or diagnostic-secret sentinel patterns.
+
+This accepts the paired SL01.3 matrix on LEOPARD. At this checkpoint, NESSY
+and TURTLE were pending. Original runner flags
+`LiveAccepted=False` and `ServerAuditAccepted=False`, plus the issue-time
+manifest, remain unchanged; this dated review records the paired result.
+NESSY uses a fresh server invocation with the same unexpired public fixture.
+
+### NESSY
+
+NESSY passes the eight-stage self-test and nine-stage main test under Windows
+PowerShell 5.1.14409.1018 on Windows 7 SP1 x64, .NET Framework 4.8.4110.0
+(release 528049). Both runs verify the 90 package checksums and the same
+issued host/native/SSH.NET/manifest identities. All twelve client cases and
+their matching server audit pass. RunId is
+`eb4f0313e02a4200a48f02df077596d2`, paired with the unchanged FixtureId above.
+The second server invocation stopped successfully with every case closed,
+a final `fixture-stopped` event and no unsettled workers.
+
+The Windows runs are `ssh-lifecycle-sl01-3-20261113-035924-2cf5c737` (self-test)
+and `ssh-lifecycle-sl01-3-20261113-040337-2d0c81fe` (main test). Their 23 original
+files, three original server files, remote hash list, audit output, inventories
+and review are preserved under
+`artifacts/vt7/evidence/ssh-lifecycle-sl01-3-win7-0.2-review/NESSY`.
+The copied server files match the remote hashes. Both inspected PNGs contain
+the static diagnostic sample; the same private-key/token/sentinel text scan
+finds no matches. Original runner flags and package manifests are preserved.
+
+At the NESSY checkpoint, LEOPARD and NESSY had accepted paired SL01.3 matrices
+and TURTLE was pending. Its fresh third server invocation used the same
+unexpired public fixture.
+
+### TURTLE
+
+TURTLE passes the eight-stage self-test and nine-stage main test under Windows
+PowerShell 5.1.14409.1005 on Windows 7 SP1 x64, .NET Framework 4.8.4795.0
+(release 528049), with an AMD Radeon RX 6800 XT. Both runs verify the same
+90 package checksums and issued host/native/SSH.NET/manifest identities.
+All twelve client cases and the matching server audit pass. RunId is
+`ce0e93d8689347c6a8da2aee45100178`, paired with the same FixtureId above.
+The third server invocation stopped successfully with all twelve workers
+closed, a final `fixture-stopped` event and no unsettled workers.
+
+The Windows runs are `ssh-lifecycle-sl01-3-20261113-041245-229a127d` (self-test)
+and `ssh-lifecycle-sl01-3-20261113-041446-b895d250` (main test). Their 23 original
+files, three original server files, remote hash list, audit output, inventories
+and review are preserved under
+`artifacts/vt7/evidence/ssh-lifecycle-sl01-3-win7-0.2-review/TURTLE`.
+The copied server files match their remote hashes. Both inspected PNGs contain
+the static diagnostic sample. The private-key/token/sentinel scan finds no
+matches. Original reports, runner flags and the issued package are preserved.
+
+### Three-machine acceptance and fixture shutdown
+
+| Machine | Self-test stages | Main-test stages | Paired SSH cases |
+| --- | --- | --- | --- |
+| LEOPARD | 8 passed | 9 passed | 12 passed |
+| NESSY | 8 passed | 9 passed | 12 passed |
+| TURTLE | 8 passed | 9 passed | 12 passed |
+
+All 51 automated stages and 36 paired cases pass across six Windows runs and
+three separate server invocations. This accepts bounded SL01.3 candidate 0.2
+on all three Windows 7 test machines, including the legacy PowerShell 2.0 and
+both .NET Framework servicing configurations. This does not qualify the full
+PowerShell 2.0 interactive editor corpus or the remaining SL01 requirements.
+
+The aggregate review, complete SHA256 inventory, shutdown transcript and final
+server socket listing are preserved under
+`artifacts/vt7/evidence/ssh-lifecycle-sl01-3-win7-0.2-review/`.
+The archive includes 69 original Windows files, nine original server files,
+three paired audit outputs and the derived per-machine reviews. All six PNGs
+were inspected. Every previously collected evidence inventory was verified
+again before the final aggregate review.
+
+All managed fixture units are inactive. There are no server listeners on
+22400-22406, and those ports no longer accept connections from the workstation.
+Ordinary SSH remains available on port 22. The fixture directories, generated
+host key and earlier evidence remain retained; no fixture restart is pending.
+The immutable candidate manifest still records `sl01_3TargetAccepted=false`;
+this dated acceptance record supplies the completed target result.
 
 ## Target procedure and boundary
 

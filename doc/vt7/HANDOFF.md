@@ -1,13 +1,14 @@
 # Development handoff
 
-Updated: 2026-11-10. Current source: **0.16.0 / native ABI 11**.
+Updated: 2026-11-13. Current source: **0.16.0 / native ABI 11**.
 
-**The next step is paired SL01.3 testing on LEOPARD, NESSY, and TURTLE.**
-The candidate is issued and locally checked. I have not yet recorded its
-Windows 7 acceptance. This documentation cleanup changes no application code
-or issued test package.
+**SL01.3 candidate 0.2 is accepted on LEOPARD, NESSY and TURTLE.**
+Each machine passes all 17 self-test/main-test stages and its paired twelve-case
+server audit: 51 stages and 36 paired cases in total. The fixture is shut down.
+The next development step is to define the next bounded SL01 slice from the
+remaining lifecycle requirements; no new test candidate has been issued.
 
-## Current candidate
+## Latest accepted candidate
 
 | Item | Value |
 | --- | --- |
@@ -17,34 +18,25 @@ or issued test package.
 | Contents | 15,329,030 bytes; 91 files; 90 checksums |
 | Application / native baseline | 0.16.0 / 0.12.3, ABI 11 |
 | Local result | Twelve real SSH fault cases with paired audits, plus 32 portable regression stages, pass |
-| Target result | Pending on all three Windows 7 machines |
+| Target result | LEOPARD, NESSY and TURTLE paired matrices accepted on 2026-11-13 |
 
 The [SL01.3 record](validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md)
 contains the host and manifest hashes, source provenance, local failures and
 corrections, and full acceptance boundary. Candidate 0.1 was a local prototype
 and was superseded before handoff.
 
-## Next test
+## Test evidence and server state
 
-Use the issued package's README. The [README source](../../src/vt7/packaging/SL01-3-README.txt)
-is convenient for reading the procedure; the package inventory identifies the
-exact issued copy.
+The [accepted target record](validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md#three-machine-acceptance-and-fixture-shutdown)
+contains exact client/server pairings, environments, inventories and scope.
+All three Windows/server runs are preserved under
+`artifacts/vt7/evidence/ssh-lifecycle-sl01-3-win7-0.2-review/`.
 
-1. Extract into a fresh folder on each machine and run
-   `RUN-SSH-LIFECYCLE-SL01-3.cmd --self-test`.
-2. Prepare the separate Debian fault peer with the dedicated client **public**
-   key. It uses `python3-paramiko` on the server and ports 22400-22406 at
-   `10.3.3.2`. Copy only the public `client.fixture` back through a trusted path.
-3. Run the Windows launcher without options. Supply the matching private-key
-   path and passphrase through its prompts. Run one client matrix per server
-   `serve` invocation.
-4. After the client finishes, wait five seconds, stop the server with Ctrl+C,
-   and pair its JSONL with that client's log using the included audit command.
-   Restart `serve` before the next machine.
-5. Keep the complete client Logs, matching server JSONL, and audit output for
-   every run, including passes and failures. Leave the fault listeners down
-   when testing is complete. The old KH01.5 listeners also stay down; ordinary
-   SSH on port 22 remains available.
+The fixture on `10.3.3.2:22400-22406` is stopped, with no active managed unit
+or listener. Normal SSH on port 22 remains available. Keep the fixture files
+and prior KH01.5 evidence; no unchanged rerun or fixture restart is requested.
+The [package README source](../../src/vt7/packaging/SL01-3-README.txt) remains
+the reproduction reference for the issued candidate.
 
 ## Accepted baseline and remaining work
 
@@ -54,8 +46,9 @@ exact issued copy.
 | Legacy runtime | LEOPARD passes the PS2-compatible runner, CMD, typed/direct SSH, exit, typing, resize, disconnect, `htop`, and `nano` without WMF 5.1 or system OpenSSH. Its full interactive PS2 editor corpus remains unqualified. |
 | Known hosts | KH01.1-KH01.5 accepted in their recorded scopes, including paired certificate evidence. |
 | SSH lifecycle | SL01.1 and bounded SL01.2 accepted on all three machines. SL01.2 has 24 passing target stages and my live checks, including the unknown-key decision wait. |
+| SL01.3 | LEOPARD, NESSY and TURTLE each pass eight self-test stages, nine main-test stages and the matching twelve-case server audit. The [dated results](validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md#windows-7-results-so-far-2026-11-13) preserve exact runs and evidence. The bounded slice is accepted; the broader SL01 gate remains open. |
 | SSH limits | Hard real DNS completion/shutdown bounds, partial/stalled I/O, final drain, silent-loss policy, rekey, and nonzero remote exit status remain open. Cancellation still joins synchronous work. |
-| Local cleanup | P02 must qualify inherited Windows 7 jobs, child/grandchild lifetimes, and host/agent failure before 1.0. See the [PR #18 assessment](research/2026-11-10-windows7-process-cleanup-vsoft-pr18.md). SL01.3 remains the active test. |
+| Local cleanup | P02 must qualify inherited Windows 7 jobs, child/grandchild lifetimes, and host/agent failure before 1.0. See the [PR #18 assessment](research/2026-11-10-windows7-process-cleanup-vsoft-pr18.md). This remains separate from accepted SL01.3. |
 | Text and UI | UT01, UI01, and SSHUX01 are required before polish. The present dialogs and viewport/Diagnostics tabs are development UI. |
 | WARP | REL01 permits continued development; it does not turn the original budget failures into passes. |
 

@@ -18,8 +18,8 @@ machines. The interface still contains development controls and SSH dialogs.
 There is no supported public release yet.
 
 Current source is **0.16.0 / native ABI 11**. The latest candidate tests SSH
-authentication and PTY startup stalls. Its local checks pass; I still need
-paired client/server results from all three Windows 7 test machines.
+authentication and PTY startup stalls. Its local checks and paired client/server
+matrices pass on LEOPARD, NESSY and TURTLE, accepting bounded SL01.3.
 The [development handoff](doc/vt7/HANDOFF.md) records the exact candidate,
 accepted baseline, and next step.
 

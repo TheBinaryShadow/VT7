@@ -121,15 +121,18 @@ finished experience must satisfy SSHUX01 below before Milestone 7 polish.
     decision wait. Bounded SL01.2 is accepted. See the
     [design](../architecture/2026-10-11-ssh-startup-phase-deadlines-sl01-2.md)
     and [candidate record](../validation/2026-10-11-ssh-startup-phase-deadlines-sl01-2.md).
-    Real OS resolver completion bounds and stalled authenticated-server phases
-    remain unqualified; this does not establish a hard overall startup bound.
-  - [ ] **SL01.3: real authentication/PTY startup stalls.** Version 0.16.0
+    SL01.2 did not qualify real OS resolver completion bounds or protocol stalls.
+    SL01.3 below qualifies the selected real authentication/PTY faults; a hard
+    overall startup bound remains unproved.
+  - [x] **SL01.3: real authentication/PTY startup stalls.** Version 0.16.0
     adds an isolated protocol fault peer and twelve client cases: production
     deadlines, late success, cancellation/close, healthy-before/after and
     typed Command Prompt timeout/status-255/original-PID recovery. The production
     transport and exact dependency/native/font/shim closure remain unchanged.
-    Paired Debug/Release checks and 32 portable regression stages pass locally;
-    paired LEOPARD/NESSY/TURTLE acceptance is pending. Follow the
+    Paired Debug/Release checks and 32 portable regression stages pass locally.
+    Candidate 0.2 passes all 51 Windows self-test/main-test stages and 36 paired
+    cases on LEOPARD, NESSY and TURTLE. Bounded SL01.3 is accepted on 2026-11-13;
+    all fixture listeners are stopped. Follow the
     [design](../architecture/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md)
     and [candidate procedure](../validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md).
     Hard real DNS completion/shutdown bounds and remaining I/O/rekey/exit-status

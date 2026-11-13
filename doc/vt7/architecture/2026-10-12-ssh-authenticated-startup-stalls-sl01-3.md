@@ -1,7 +1,8 @@
 # SSH protocol startup stalls: SL01.3
 
 Date: 2026-10-12. Managed application 0.16.0, native ABI 11.
-Status: implemented; paired Windows 7 target acceptance pending.
+Status: candidate 0.2 accepted on LEOPARD, NESSY and TURTLE on 2026-11-13.
+This accepts the bounded protocol-stall slice; the broader SL01 gate remains open.
 Baseline: accepted [SL01.2](../validation/2026-10-11-ssh-startup-phase-deadlines-sl01-2.md).
 Evidence: [SL01.3 validation](../validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md).
 
