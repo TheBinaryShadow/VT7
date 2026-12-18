@@ -1,9 +1,8 @@
 VT7 SSH.NET S01 controlled-server diagnostic
 
-This probe currently contains the exact SSH.NET 2026.0.1-prerelease.6 .NET
-Framework closure from upstream fix commit f099365 for evaluation. The original
-S01 acceptance used SSH.NET 2026.0.0; the prerelease replaces it for the Windows
-7 receive-MAC correction. It is a diagnostic and does not install or modify VT7.
+This diagnostic uses the exact official SSH.NET 2026.0.1 .NET Framework
+package set from upstream commit eaa52dba95. The release includes the
+Windows 7 receive-MAC correction. The probe runs without an installation.
 
 Server prerequisites:
 

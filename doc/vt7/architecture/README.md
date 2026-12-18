@@ -4,6 +4,10 @@ These documents define the implementation contracts and record why I chose
 them. The [roadmap](../../../ROADMAP.md) sets delivery requirements; the
 [handoff](../HANDOFF.md) identifies the active task.
 
+## 2026-12
+
+- [SL01.4 DNS cancellation](2026-12-02-ssh-dns-cancellation-sl01-4.md)
+
 ## 2026-10
 
 - [SSH protocol startup stalls: SL01.3](2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md)

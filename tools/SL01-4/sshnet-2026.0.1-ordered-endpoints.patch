@@ -1,0 +1,173 @@
+--- a/src/Renci.SshNet/ConnectionInfo.cs
++++ b/src/Renci.SshNet/ConnectionInfo.cs
+@@ -3,6 +3,7 @@
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Net;
++using System.Net.Sockets;
+ using System.Security.Cryptography;
+ using System.Text;
+ 
+@@ -105,6 +106,52 @@
+         /// The connection host.
+         /// </value>
+         public string Host { get; }
++
++        private IPAddress[]? _hostAddresses;
++        private IPAddress? _currentServerAddress;
++
++        /// <summary>
++        /// Gets or sets the ordered, already-resolved addresses for a direct connection.
++        /// The default (null) resolves Host as usual. The original host identity stays intact.
++        /// </summary>
++        public IPAddress[]? HostAddresses
++        {
++            get => _hostAddresses?.Select(CloneAddress).ToArray();
++            set
++            {
++                if (value is not null && ProxyType != ProxyTypes.None)
++                {
++                    throw new InvalidOperationException("Explicit host addresses require a direct connection.");
++                }
++
++                if (value is { Length: 0 })
++                {
++                    throw new ArgumentException("Supply at least one address.", nameof(value));
++                }
++
++                _hostAddresses = value?.Select(CloneAddress).ToArray();
++            }
++        }
++
++        /// <summary>
++        /// Gets the selected address of the latest explicit direct dial. It remains
++        /// available if the subsequent SSH handshake fails and is cleared at the next dial.
++        /// </summary>
++        public IPAddress? CurrentServerAddress =>
++            _currentServerAddress is null ? null : CloneAddress(_currentServerAddress);
++
++        IPAddress? IConnectionInfo.CurrentServerAddress
++        {
++            set => _currentServerAddress = value;
++        }
++
++        private static IPAddress CloneAddress(IPAddress address)
++        {
++            ArgumentNullException.ThrowIfNull(address);
++            return address.AddressFamily == AddressFamily.InterNetworkV6
++                ? new IPAddress(address.GetAddressBytes(), address.ScopeId)
++                : new IPAddress(address.GetAddressBytes());
++        }
+ 
+         /// <summary>
+         /// Gets connection port.
+--- a/src/Renci.SshNet/IConnectionInfo.cs
++++ b/src/Renci.SshNet/IConnectionInfo.cs
+@@ -1,6 +1,7 @@
+ ﻿#nullable enable
+ using System;
+ using System.Collections.Generic;
++using System.Net;
+ using System.Text;
+ 
+ using Microsoft.Extensions.Logging;
+@@ -58,6 +59,12 @@
+         /// The connection host.
+         /// </value>
+         string Host { get; }
++
++        /// <summary>Gets the optional ordered address list for a direct dial.</summary>
++        IPAddress[]? HostAddresses { get; }
++
++        /// <summary>Records the endpoint selected by an explicit direct dial.</summary>
++        IPAddress? CurrentServerAddress { set; }
+ 
+         /// <summary>
+         /// Gets connection port.
+--- a/src/Renci.SshNet/Connection/DirectConnector.cs
++++ b/src/Renci.SshNet/Connection/DirectConnector.cs
+@@ -1,8 +1,12 @@
+-﻿using System.Net;
++﻿using System;
++using System.Net;
+ using System.Net.Sockets;
+ using System.Threading;
++using System.Threading.Tasks;
+ 
+ using Microsoft.Extensions.Logging;
++
++using Renci.SshNet.Common;
+ 
+ namespace Renci.SshNet.Connection
+ {
+@@ -15,12 +19,67 @@
+ 
+         public override Socket Connect(IConnectionInfo connectionInfo)
+         {
+-            return SocketConnect(new DnsEndPoint(connectionInfo.Host, connectionInfo.Port), connectionInfo.Timeout);
++            connectionInfo.CurrentServerAddress = null;
++            var addresses = connectionInfo.HostAddresses;
++            if (addresses is null)
++            {
++                return SocketConnect(new DnsEndPoint(connectionInfo.Host, connectionInfo.Port), connectionInfo.Timeout);
++            }
++
++            using var timeout = new CancellationTokenSource(connectionInfo.Timeout);
++            try
++            {
++                return ConnectAddressesAsync(connectionInfo, addresses, timeout.Token).GetAwaiter().GetResult();
++            }
++            catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
++            {
++                throw new SshOperationTimeoutException("Connection has timed out.", ex);
++            }
+         }
+ 
+-        public override System.Threading.Tasks.Task<Socket> ConnectAsync(IConnectionInfo connectionInfo, CancellationToken cancellationToken)
++        public override Task<Socket> ConnectAsync(IConnectionInfo connectionInfo, CancellationToken cancellationToken)
+         {
+-            return SocketConnectAsync(new DnsEndPoint(connectionInfo.Host, connectionInfo.Port), cancellationToken);
++            connectionInfo.CurrentServerAddress = null;
++            var addresses = connectionInfo.HostAddresses;
++            return addresses is null
++                ? SocketConnectAsync(new DnsEndPoint(connectionInfo.Host, connectionInfo.Port), cancellationToken)
++                : ConnectAddressesAsync(connectionInfo, addresses, cancellationToken);
++        }
++
++        private async Task<Socket> ConnectAddressesAsync(IConnectionInfo connectionInfo, IPAddress[] addresses, CancellationToken cancellationToken)
++        {
++            cancellationToken.ThrowIfCancellationRequested();
++            var socket = SocketFactory.Create(SocketType.Stream, ProtocolType.Tcp);
++            try
++            {
++#if NET
++                await socket.ConnectAsync(addresses, connectionInfo.Port, cancellationToken).ConfigureAwait(false);
++#else
++                // Closing this exact socket interrupts the outstanding APM connect.
++                // Join EndConnect and unregister the callback before returning the socket.
++                using (cancellationToken.Register(static s => ((Socket)s).Dispose(), socket, useSynchronizationContext: false))
++                {
++                    await Task.Factory.FromAsync(
++                        (callback, state) => socket.BeginConnect(addresses, connectionInfo.Port, callback, state),
++                        socket.EndConnect, state: null).ConfigureAwait(false);
++                }
++#endif
++                cancellationToken.ThrowIfCancellationRequested();
++                var selected = ((IPEndPoint)socket.RemoteEndPoint).Address;
++                if (selected.IsIPv4MappedToIPv6 && Array.IndexOf(addresses, selected) < 0)
++                {
++                    selected = selected.MapToIPv4();
++                }
++
++                connectionInfo.CurrentServerAddress = selected;
++                return socket;
++            }
++            catch
++            {
++                socket.Dispose();
++                cancellationToken.ThrowIfCancellationRequested();
++                throw;
++            }
+         }
+     }
+ }

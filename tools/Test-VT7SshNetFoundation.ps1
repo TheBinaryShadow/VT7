@@ -85,7 +85,7 @@ $text = [IO.File]::ReadAllText($reportPath)
 $required = @(
     'Build: VT7 0.12.3',
     'Native: ABI 11, expected 11',
-    'PASS: exact SSH.NET 2026.0.1-prerelease.6 f099365 and its twelve-file net48 runtime closure loaded.',
+    'PASS: exact SSH.NET 2026.0.1 eaa52dba95 and its twelve-file net48 runtime closure loaded.',
     'PASS: structured SSH options accept an absent known-host fallback and reject malformed SHA256 fingerprints.',
     'PASS: typed -4/-6 address-family constraints remain structured transport input.',
     'PASS: every SSH connection-dialog label and the selected authentication item have explicit WCAG AA contrast.',

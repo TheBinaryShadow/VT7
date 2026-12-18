@@ -1,5 +1,6 @@
 [CmdletBinding()]
-param([string]$BinaryDirectory, [string]$OutputDirectory, [string]$FixtureFile, [switch]$SelfTest, [switch]$VerifyOnly)
+param([string]$BinaryDirectory, [string]$OutputDirectory, [string]$FixtureFile, [switch]$SelfTest,
+    [switch]$VerifyOnly, [switch]$StableQualification, [switch]$DnsQualification)
 # Runs on Windows 7's original PowerShell 2.0 as well as 5.1.
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2.0
@@ -7,7 +8,20 @@ $scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $BinaryDirectory) { $BinaryDirectory = $scriptDirectory }
 $binaryRoot = [IO.Path]::GetFullPath($BinaryDirectory)
 if (-not $OutputDirectory) { $OutputDirectory = Join-Path $binaryRoot 'Logs' }
-$runRoot = Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) ('ssh-lifecycle-sl01-3-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
+$runPrefix = 'ssh-lifecycle-sl01-3'
+$schema = 'vt7-sl01-3-run-v1'
+$launcher = 'RUN-SSH-LIFECYCLE-SL01-3.cmd'
+if ($StableQualification) {
+    $runPrefix = 'sshnet-stable-2026.0.1'
+    $schema = 'vt7-sshnet-stable-qualification-v1'
+    $launcher = 'RUN-SSHNET-STABLE.cmd'
+}
+if ($DnsQualification) {
+    $runPrefix = 'ssh-dns-sl01-4'
+    $schema = 'vt7-sl01-4-dns-v1'
+    $launcher = 'RUN-SSH-DNS-SL01-4.cmd'
+}
+$runRoot = Join-Path ([IO.Path]::GetFullPath($OutputDirectory)) ($runPrefix + '-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
 [IO.Directory]::CreateDirectory($runRoot) | Out-Null
 $utf8 = New-Object Text.UTF8Encoding($false)
 $stage = 'package verification'
@@ -34,22 +48,53 @@ try {
         $seen[$name] = $true
     }
     foreach ($required in @('VT7.Host.exe', 'VT7.Native.dll', 'Renci.SshNet.dll', 'shim/ssh.exe', 'kh01-5-selftest.fixture',
-        'RUN-SSH-LIFECYCLE-SL01-3.cmd', 'Test-VT7SshStartupStalls.ps1', 'server/VT7-SL01-3-server.py', 'PACKAGE-MANIFEST.json')) {
+        $launcher, 'Test-VT7SshStartupStalls.ps1', 'server/VT7-SL01-3-server.py', 'PACKAGE-MANIFEST.json')) {
         if (-not $seen.ContainsKey($required)) { throw 'Incomplete package.' }
     }
     $hostPath = Join-Path $binaryRoot 'VT7.Host.exe'
+    if ($StableQualification -and (Hash-File (Join-Path $binaryRoot 'Renci.SshNet.dll')) -ne
+        '13d4d463f37e2976c932a2c83e8d6a473e21ec6cfc6da07fdd3d088e8d8cc5ac') { throw 'Unexpected stable assembly.' }
+    if ($DnsQualification -and (!$seen.ContainsKey('VT7.Resolver.exe') -or !$seen.ContainsKey('tests/VT7.ResolverChecks.exe') -or
+        (Hash-File (Join-Path $binaryRoot 'Renci.SshNet.dll')) -ne
+        '7aee089850483a66d002eaec00db88c44b52511b0790f5c3ad0e6ea2d5048b3f')) {
+        throw 'Missing resolver or unexpected connector assembly.'
+    }
     if ([Diagnostics.FileVersionInfo]::GetVersionInfo($hostPath).FileVersion -ne '0.16.0.0') { throw 'Unexpected host version.' }
     $release = (Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -Name Release).Release
     if ($release -lt 528040) { throw '.NET Framework 4.8 is required.' }
-    [IO.File]::WriteAllLines((Join-Path $runRoot 'RUN-ENVIRONMENT.txt'), [string[]]@(
-        'Schema=vt7-sl01-3-run-v1', ('Computer=' + $env:COMPUTERNAME),
+    $environment = @(
+        ('Schema=' + $schema), ('Computer=' + $env:COMPUTERNAME),
         ('OS=' + [Environment]::OSVersion.Version), ('PowerShell=' + $PSVersionTable.PSVersion),
         ('FrameworkRelease=' + $release), 'ApplicationVersion=0.16.0',
         ('HostSHA256=' + (Hash-File $hostPath)), ('NativeSHA256=' + (Hash-File (Join-Path $binaryRoot 'VT7.Native.dll'))),
         ('SshNetSHA256=' + (Hash-File (Join-Path $binaryRoot 'Renci.SshNet.dll'))),
         ('ManifestSHA256=' + (Hash-File (Join-Path $binaryRoot 'PACKAGE-MANIFEST.json'))),
-        ('VerifiedFiles=' + $seen.Count), ('SelfTest=' + [bool]$SelfTest), ('VerifyOnly=' + [bool]$VerifyOnly)), $utf8)
+        ('VerifiedFiles=' + $seen.Count), ('SelfTest=' + [bool]$SelfTest), ('VerifyOnly=' + [bool]$VerifyOnly))
+    if ($DnsQualification) {
+        $environment += 'ResolverSHA256=' + (Hash-File (Join-Path $binaryRoot 'VT7.Resolver.exe'))
+    }
+    [IO.File]::WriteAllLines((Join-Path $runRoot 'RUN-ENVIRONMENT.txt'), [string[]]$environment, $utf8)
     if (-not $VerifyOnly) {
+        if ($DnsQualification) {
+            $stage = 'resolver-process-contract'
+            $checker = Join-Path $binaryRoot 'tests\VT7.ResolverChecks.exe'
+            $resolver = Join-Path $binaryRoot 'VT7.Resolver.exe'
+            # Use the packaged process checks outside of VT7's WPF host.
+            $start = New-Object Diagnostics.ProcessStartInfo
+            $start.FileName = $checker
+            $start.WorkingDirectory = $binaryRoot
+            $start.Arguments = Quote-Argument $resolver
+            $start.UseShellExecute = $false
+            $start.CreateNoWindow = $true
+            $start.RedirectStandardOutput = $true
+            $process = [Diagnostics.Process]::Start($start)
+            if (-not $process.WaitForExit(90000)) { $process.Kill(); throw 'Resolver check watchdog expired.' }
+            $text = $process.StandardOutput.ReadToEnd()
+            [IO.File]::WriteAllText((Join-Path $runRoot ($stage + '.log')), $text, $utf8)
+            if ($process.ExitCode -ne 0 -or $text -notmatch 'PASS: resolver boundary checks') { throw 'Resolver process contract failed.' }
+            $process.Dispose(); $process = $null
+            Write-Output ('PASS: ' + $stage)
+        }
         $modes = @('ssh-lifecycle-test', 'window-smoke-test', 'winpty-session-test', 'session-stream-test',
             'session-outbound-test', 'sshnet-foundation-test', 'ssh-overlay-no-external-test', 'known-hosts-certificate-self-test')
         if (-not $SelfTest) { $modes += 'ssh-startup-stall-test' }
@@ -101,16 +146,30 @@ try {
             $text = [IO.File]::ReadAllText($reportPath, $utf8)
             if ($text -notmatch '(?m)^Passed: True\r?$' -or $text -notmatch 'Native: ABI 11, expected 11' -or
                 $text.Contains('SL01_PRIVATE_SENTINEL')) { throw 'Invalid diagnostic result or secret disclosure.' }
+            if ($StableQualification -and $mode -eq 'sshnet-foundation-test' -and
+                -not $text.Contains('PASS: exact SSH.NET 2026.0.1 eaa52dba95 and its twelve-file net48 runtime closure loaded.')) {
+                throw 'Stable SSH.NET identity was not observed in the running host.'
+            }
+            if ($DnsQualification -and $mode -eq 'sshnet-foundation-test' -and
+                -not $text.Contains('PASS: exact SSH.NET 2026.0.1 with the SL01.4 direct connector and its twelve-file net48 runtime closure loaded.')) {
+                throw 'Ordered connector identity was not observed in the running host.'
+            }
             if ($mode -eq 'ssh-lifecycle-test' -and ($text -notmatch 'PASS: SL01.1 typed command-prompt' -or
                 $text -notmatch 'PASS: SL01.1 stalled KEX' -or $text -notmatch 'PASS: SL01.1 closing a window' -or
                 $text -notmatch 'PASS: SL01.2 pinned-library identification' -or
                 $text -notmatch 'PASS: SL01.2 pinned-library key-exchange' -or
-                $text -notmatch 'PASS: SL01.2 late resolver deadline' -or
-                $text -notmatch 'PASS: SL01.2 late resolver cancellation' -or
+                (!$DnsQualification -and ($text -notmatch 'PASS: SL01.2 late resolver deadline' -or
+                    $text -notmatch 'PASS: SL01.2 late resolver cancellation')) -or
                 $text -notmatch 'PASS: SL01.2 typed command-prompt startup timeout' -or
                 $text -notmatch 'PASS: SL01.2 deadline policy' -or
                 $text -notmatch 'PASS: SL01.2 late synchronous known-host')) {
                 throw 'Incomplete lifecycle matrix.'
+            }
+            if ($DnsQualification -and $mode -eq 'ssh-lifecycle-test') {
+                foreach ($case in @('held resolver deadline', 'held resolver cancellation', 'window close during DNS',
+                    'typed DNS cancellation', 'typed DNS deadline', 'actual Windows localhost lookup')) {
+                    if (-not $text.Contains('PASS: SL01.4 ' + $case)) { throw 'Incomplete DNS lifecycle matrix.' }
+                }
             }
             if ($mode -eq 'ssh-startup-stall-test') {
                 foreach ($case in @('ready-before', 'auth-timeout', 'auth-late', 'auth-cancel', 'auth-close',
@@ -126,11 +185,11 @@ try {
     }
     [IO.File]::WriteAllLines((Join-Path $runRoot 'RESULT.txt'), [string[]]@('PackageVerified=True',
         ('ClientPassed=' + (-not [bool]$VerifyOnly)), 'LiveAccepted=False', 'ServerAuditAccepted=False'), $utf8)
-    Write-Output ('PASS: SL01.3 client. Pair the server audit for a live run. Return this complete log folder, including on a passing run: ' + $runRoot)
+    Write-Output ('PASS: ' + $runPrefix + '. Pair the server audit for a fixture run. Return this complete log folder, including on a passing run: ' + $runRoot)
 }
 catch {
     [IO.File]::WriteAllLines((Join-Path $runRoot 'RESULT.txt'), [string[]]@('ClientPassed=False', ('FailureStage=' + $stage)), $utf8)
-    [Console]::Error.WriteLine('SL01.3 failed at ' + $stage + '. Evidence retained: ' + $runRoot)
+    [Console]::Error.WriteLine($runPrefix + ' failed at ' + $stage + '. Evidence retained: ' + $runRoot)
     exit 1
 }
 finally {

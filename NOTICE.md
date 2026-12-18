@@ -54,7 +54,7 @@ its sincere thanks to:
   [Bouncy Castle C#](https://github.com/bcgit/bc-csharp) maintainers for the
   embedded SSH transport accepted by S01 and integrated into VT7's direct and
   typed SSH sessions. Application packages retain the exact dependency
-  inventory and component notices. The current publisher-built prerelease and
+  inventory and component notices. The publisher's stable release and
   its provenance are identified below.
 
 This acknowledgement is a statement of gratitude, not a replacement for the
@@ -130,7 +130,7 @@ candidate. VT7 0.8.0 integrates the same exact locked closure as its first direc
 SSH root transport; the corresponding portable package carries the same notices
 and package provenance.
 
-VT7 0.10.1 and later use the publisher-built
+Beginning with VT7 0.10.1, the Windows 7 candidates used the publisher-built
 `2026.0.1-prerelease.6` from the official GitHub Packages feed, exact upstream
 commit `f099365c9d4cf2ade92b92c203bbb2b345d2cd74`. That MIT-licensed update carries
 the .NET Framework receive-MAC reset required by the non-ESU Windows 7 test tier.
@@ -138,6 +138,13 @@ Its dependency versions and permissive notice closure are unchanged from the
 audited 2026.0.0 set. The retained nupkg SHA256 is
 `3981BA4F5A36DADFFDAC19BA8B8F207F594F57B3BA043A794277678669FBC35C`.
 Source: https://github.com/sshnet/SSH.NET/commit/f099365c9d4cf2ade92b92c203bbb2b345d2cd74
+
+The current build uses official SSH.NET `2026.0.1` from NuGet.org at commit
+`eaa52dba9555ca1ce57972557277c46733987dc5`. It includes the Framework MAC fix.
+The locked set includes Microsoft.Bcl.Cryptography and System.Formats.Asn1
+at 10.0.15. The SSH.NET package SHA-256 is
+`C933C4E0163CD7D78960796FCF27B5908CF2FEB05FD95CCFD9D3CC37334A5B2B`.
+[Official release](https://github.com/sshnet/SSH.NET/releases/tag/2026.0.1) · [Qualification record](doc/vt7/validation/2026-12-02-ssh-address-fallback-sl01-4.md)
 
 ## Microsoft Visual C++ app-local runtime
 

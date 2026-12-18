@@ -244,6 +244,9 @@ namespace VT7.Host
                 WinPtyNative.winpty_config_set_initial_size(config, checked((int)columns), checked((int)rows));
                 WinPtyNative.winpty_config_set_mouse_mode(config, 0);
                 WinPtyNative.winpty_config_set_agent_timeout(config, 10000);
+#if VT7_ORDERED_DNS
+                lock (VT7.Resolver.ResolverProcess.InheritanceGate)
+#endif
                 _pty = WinPtyNative.winpty_open(config, out error);
                 if (_pty == IntPtr.Zero) throw WinPtyNative.CreateException("winpty_open", error);
                 WinPtyNative.FreeError(error);

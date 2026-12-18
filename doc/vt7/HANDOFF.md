@@ -1,12 +1,28 @@
 # Development handoff
 
-Updated: 2026-11-13. Current source: **0.16.0 / native ABI 11**.
+Updated 2026-12-03. Current source is **0.16.0 / native ABI 11**.
 
 **SL01.3 candidate 0.2 is accepted on LEOPARD, NESSY and TURTLE.**
 Each machine passes all 17 self-test/main-test stages and its paired twelve-case
 server audit: 51 stages and 36 paired cases in total. The fixture is shut down.
-The next development step is to define the next bounded SL01 slice from the
-remaining lifecycle requirements; no new test candidate has been issued.
+
+## SL01.4 candidate 0.2
+
+I adopted the exact SSH.NET 2026.0.1 package set and its tested deadline
+handling in the normal build. Live SSH passed on all three machines and I
+accepted LEOPARD for the qualification candidate. The original automated
+`ssh -V` timeout remains in the validation record.
+[Qualification ZIP](../../artifacts/VT7-SSHNET-Stable-2026.0.1-0.1-x64.zip) · [Package instructions](../../src/vt7/packaging/SSHNET-STABLE-README.txt)
+
+Closing the development window after a local shell or direct SSH session
+ends can crash the host. I am tracking the crash under session shutdown.
+[Report](validation/2026-12-02-ssh-address-fallback-sl01-4.md#closing-the-window-after-a-session-ends)
+
+Candidate 0.2 connects `VT7.Resolver.exe` to both SSH entry points and uses
+the tested ordered-address connector. The packaged checks pass on WOLF.
+Run `RUN-SSH-DNS-SL01-4.cmd` on LEOPARD, NESSY and TURTLE, then do the live
+IP and hostname checks. I still need the paired Windows 7 DNS timing
+matrix. [SL01.4 ZIP and results](validation/2026-12-03-ssh-dns-sl01-4-candidate.md)
 
 ## Latest accepted candidate
 
@@ -33,10 +49,10 @@ All three Windows/server runs are preserved under
 `artifacts/vt7/evidence/ssh-lifecycle-sl01-3-win7-0.2-review/`.
 
 The fixture on `10.3.3.2:22400-22406` is stopped, with no active managed unit
-or listener. Normal SSH on port 22 remains available. Keep the fixture files
-and prior KH01.5 evidence; no unchanged rerun or fixture restart is requested.
-The [package README source](../../src/vt7/packaging/SL01-3-README.txt) remains
-the reproduction reference for the issued candidate.
+or listener at the end of SL01.3. Normal SSH on port 22 remains available.
+Use a fresh fixture for the stable package's paired tests. The
+[SL01.3 README](../../src/vt7/packaging/SL01-3-README.txt) records the procedure
+for the accepted candidate.
 
 ## Accepted baseline and remaining work
 
@@ -68,10 +84,10 @@ the accepted SSH lifecycle results.
 | WOLF | Development machine; local results do not establish Windows 7 acceptance |
 | SSH server | Debian 13, `10.3.3.2:22`; isolated fault listeners only while their test is running |
 
-The retained dependency set includes WinPTY 0.4.3 and publisher-built SSH.NET
-`2026.0.1-prerelease.6`, commit `f099365c9d4cf2ade92b92c203bbb2b345d2cd74`.
-That SSH.NET fix is necessary for the tested non-ESU .NET servicing level.
-SL01.3 retains the accepted native, font, shim, and dependency bytes.
+The normal build uses WinPTY 0.4.3 and official SSH.NET `2026.0.1`, commit
+`eaa52dba9555ca1ce57972557277c46733987dc5`. It includes the Framework
+receive-MAC fix required on the tested non-ESU Windows 7 configuration.
+The SL01.3 archive retains its original prerelease dependency set.
 
 ## Code and document map
 
@@ -79,6 +95,7 @@ SL01.3 retains the accepted native, font, shim, and dependency bytes.
 | --- | --- |
 | Current fault harness | [SshStartupStallChecks.cs](../../src/vt7/VT7.Host/SshStartupStallChecks.cs), [server fixture](../../src/vt7/packaging/server/VT7-SL01-3-server.py) |
 | SSH transport and deadlines | [SshNetTransport.cs](../../src/vt7/VT7.Host/SshNetTransport.cs), [SshStartupDeadline.cs](../../src/vt7/VT7.Host/SshStartupDeadline.cs) |
+| DNS helper | [VT7.Resolver](../../src/vt7/VT7.Resolver), [local process checks](../../tools/SL01-4/ResolverChecks), [SL01.4 design](architecture/2026-12-02-ssh-dns-cancellation-sl01-4.md) |
 | Session and typed handoff | [TerminalSession.cs](../../src/vt7/VT7.Host/TerminalSession.cs), [SshOverlayCoordinator.cs](../../src/vt7/VT7.Host/SshOverlayCoordinator.cs), [handoff specification](architecture/2026-09-14-terminal-document-and-ssh-handoff-spec.md) |
 | Build and packaging | [BUILDING.md](../../BUILDING.md) |
 | Requirements and next workstreams | [Roadmap](../../ROADMAP.md), [architecture index](architecture/README.md) |

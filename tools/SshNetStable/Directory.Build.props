@@ -1,0 +1,11 @@
+<Project>
+  <Import Project="../../src/vt7/Directory.Build.props" />
+  <PropertyGroup>
+    <QualificationRoot>$(VT7ArtifactsRoot)sshnet-stable\</QualificationRoot>
+    <QualificationRoot Condition="'$(VT7OrderedDns)' == 'true'">$(VT7ArtifactsRoot)sl01-4-candidate\</QualificationRoot>
+    <BaseIntermediateOutputPath>$(QualificationRoot)obj\</BaseIntermediateOutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)\</IntermediateOutputPath>
+    <MSBuildProjectExtensionsPath>$(BaseIntermediateOutputPath)</MSBuildProjectExtensionsPath>
+    <DirectoryBuildTargetsPath>$(VT7RepositoryRoot)src\vt7\Directory.Build.targets</DirectoryBuildTargetsPath>
+  </PropertyGroup>
+</Project>

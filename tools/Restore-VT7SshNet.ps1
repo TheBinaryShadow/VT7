@@ -11,17 +11,18 @@ $projectPaths = @(
 )
 $configPath = Join-Path $repositoryRoot 'NuGet.Config'
 $packageRoot = Join-Path $repositoryRoot 'artifacts\vt7\deps\nuget'
-$noticeRoot = Join-Path $repositoryRoot 'artifacts\vt7\deps\sshnet-source-notices-f099365c9d4cf2ade92b92c203bbb2b345d2cd74'
+$sshNetCommit = 'eaa52dba9555ca1ce57972557277c46733987dc5'
+$noticeRoot = Join-Path $repositoryRoot ('artifacts\vt7\deps\sshnet-source-notices-' + $sshNetCommit)
 
 $packages = @(
-    @{ Id = 'ssh.net'; Version = '2026.0.1-prerelease.6'; Sha256 = '3981BA4F5A36DADFFDAC19BA8B8F207F594F57B3BA043A794277678669FBC35C' },
+    @{ Id = 'ssh.net'; Version = '2026.0.1'; Sha256 = 'C933C4E0163CD7D78960796FCF27B5908CF2FEB05FD95CCFD9D3CC37334A5B2B' },
     @{ Id = 'bouncycastle.cryptography'; Version = '2.7.0'; Sha256 = 'F091FFCCAB4D03993E660BACE277659A79DEE0972F54D7F1F4BD46D680966241' },
-    @{ Id = 'microsoft.bcl.cryptography'; Version = '10.0.10'; Sha256 = '4B8EB4562DDC2066E352C0BE51325D5536DF2EE75A15C76DAF809B0B4B19B22D' },
+    @{ Id = 'microsoft.bcl.cryptography'; Version = '10.0.15'; Sha256 = '16FBA39F21CC28DFC80C4B5EE4C3C688AABAAF97ED26D9B7D28BD75E4110064D' },
     @{ Id = 'microsoft.extensions.logging.abstractions'; Version = '8.0.3'; Sha256 = 'E4C498D5A13051B4577A148F1D8C3470167215C507E2392069B75DC61322BB74' },
     @{ Id = 'microsoft.bcl.asyncinterfaces'; Version = '8.0.0'; Sha256 = 'F5A5A68B03092AB2ABF68843D4A4AEA25DFBCBE8DD0F13C625CB779B6FC1927C' },
     @{ Id = 'microsoft.extensions.dependencyinjection.abstractions'; Version = '8.0.2'; Sha256 = '51F2DF1100245F10DA54F0BB7E813F277155117777D4FBBAB902214E27372606' },
     @{ Id = 'system.buffers'; Version = '4.6.1'; Sha256 = 'B00451E91D016FBEC091AD1E361F3A7015E1D91D4047F7E48A74455B2A673D79' },
-    @{ Id = 'system.formats.asn1'; Version = '10.0.10'; Sha256 = '21963AB1DFEE2B2B87E7B6348A3A23A4772AF500247E4401B0BBE3156CEDB29C' },
+    @{ Id = 'system.formats.asn1'; Version = '10.0.15'; Sha256 = 'ABC8AE7F7153619C737AC614E52C3A90354C77A91248F6D5479A1DB7622FE9BE' },
     @{ Id = 'system.memory'; Version = '4.6.3'; Sha256 = '26078AEB758C9AE985E8BF851F973026061DA6A5EB4837204D0C2D2204C72955' },
     @{ Id = 'system.numerics.vectors'; Version = '4.6.1'; Sha256 = '2BC500A86DCB02F2032D6D877F9E2D6E9E4A79080E57239B4198679D4031F2C7' },
     @{ Id = 'system.runtime.compilerservices.unsafe'; Version = '6.1.2'; Sha256 = '5F6A7F53AF3465F92BEB6DA873EBE0E496206C313313B98BADEE4355A6B25937' },
@@ -43,8 +44,8 @@ foreach ($package in $packages) {
 }
 
 $notices = @(
-    @{ Name = 'SSH.NET-LICENSE.txt'; Uri = 'https://raw.githubusercontent.com/sshnet/SSH.NET/f099365c9d4cf2ade92b92c203bbb2b345d2cd74/LICENSE'; Sha256 = '84C79A38515DE2833A7C353395E04056C0CBD77545D450FE216D569E1570B78E' },
-    @{ Name = 'SSH.NET-THIRD-PARTY-NOTICES.txt'; Uri = 'https://raw.githubusercontent.com/sshnet/SSH.NET/f099365c9d4cf2ade92b92c203bbb2b345d2cd74/THIRD-PARTY-NOTICES.TXT'; Sha256 = '9CE436C5811F18BA3DEB9442DACDBAD4FADA7923CBA5A582A4250A5E4B195426' }
+    @{ Name = 'SSH.NET-LICENSE.txt'; Uri = "https://raw.githubusercontent.com/sshnet/SSH.NET/$sshNetCommit/LICENSE"; Sha256 = '84C79A38515DE2833A7C353395E04056C0CBD77545D450FE216D569E1570B78E' },
+    @{ Name = 'SSH.NET-THIRD-PARTY-NOTICES.txt'; Uri = "https://raw.githubusercontent.com/sshnet/SSH.NET/$sshNetCommit/THIRD-PARTY-NOTICES.TXT"; Sha256 = '9CE436C5811F18BA3DEB9442DACDBAD4FADA7923CBA5A582A4250A5E4B195426' }
 )
 New-Item -ItemType Directory -Path $noticeRoot -Force | Out-Null
 foreach ($notice in $notices) {
@@ -53,4 +54,4 @@ foreach ($notice in $notices) {
     if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $notice.Sha256) { throw "S01 source notice hash mismatch: $($notice.Name)" }
 }
 
-Write-Host 'SSH.NET 2026.0.1-prerelease.6 (f099365) locked closure and source notices verified.'
+Write-Host 'SSH.NET 2026.0.1 (eaa52dba95) locked closure and source notices verified.'

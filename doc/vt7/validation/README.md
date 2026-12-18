@@ -4,6 +4,11 @@ I keep the exact test scope, results, package identities, and evidence in
 these dated records. Later corrections do not erase earlier failures. For the
 active candidate and next test, use the [handoff](../HANDOFF.md).
 
+## 2026-12
+
+- [SL01.4 DNS cancellation candidate 0.2](2026-12-03-ssh-dns-sl01-4-candidate.md)
+- [Official SSH.NET 2026.0.1 qualification and the local SL01.4 address-fallback prototype](2026-12-02-ssh-address-fallback-sl01-4.md)
+
 ## 2026-10
 
 - [SSH protocol startup stalls: SL01.3 validation](2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md)

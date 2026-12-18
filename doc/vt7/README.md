@@ -17,6 +17,10 @@ in the linked records. Start with the page that answers the question at hand.
 
 ## Current work and required design
 
+- I am qualifying official SSH.NET 2026.0.1 on Windows 7. The
+  [SL01.4 validation record](validation/2026-12-02-ssh-address-fallback-sl01-4.md)
+  also covers the local connector prototype for the
+  [DNS cancellation design](architecture/2026-12-02-ssh-dns-cancellation-sl01-4.md).
 - **SL01.3:** [design](architecture/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md)
   and [candidate record](validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md).
   Accepted on LEOPARD, NESSY and TURTLE after 51 stages and 36 paired cases.

@@ -17,11 +17,11 @@ and OpenSSH-compatible known-host management work on the tested Windows 7
 machines. The interface still contains development controls and SSH dialogs.
 There is no supported public release yet.
 
-Current source is **0.16.0 / native ABI 11**. The latest candidate tests SSH
-authentication and PTY startup stalls. Its local checks and paired client/server
-matrices pass on LEOPARD, NESSY and TURTLE, accepting bounded SL01.3.
-The [development handoff](doc/vt7/HANDOFF.md) records the exact candidate,
-accepted baseline, and next step.
+Current source is **0.16.0 / native ABI 11**. SL01.3 remains the latest accepted
+Windows 7 lifecycle candidate. I adopted official SSH.NET 2026.0.1 after the
+three-machine review. I am now qualifying SL01.4 candidate 0.2 with the
+integrated DNS resolver and ordered-address connector.
+[Development handoff](doc/vt7/HANDOFF.md)
 
 ## What I want in 1.0
 

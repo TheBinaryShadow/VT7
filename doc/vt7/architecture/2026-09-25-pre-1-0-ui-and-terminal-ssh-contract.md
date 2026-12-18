@@ -108,6 +108,12 @@ one tab must cancel only its work and dispose its resources. SSH prompts and
 completion are bound to the originating tab and session generation, even if
 another tab becomes active while a connection is pending.
 
+On clean exit from a local shell, close its tab. When the last tab ends,
+close that window and exit VT7 if it was the last window. When a typed
+`ssh` session ends, restore the original shell in its tab. Join session
+cleanup before completing a window close, including when the session has
+already ended. [Shutdown coverage](../plan/local-sessions.md#3c-input-and-lifecycle-acceptance)
+
 SSHUX01 moves *presentation* from WPF dialogs to a VT7-owned terminal prompt
 state. Trust and authentication decisions still originate from structured SSH.NET
 and known-host results, never by parsing remote text or a localized shell

@@ -306,6 +306,12 @@ with documented fidelity, not merely a visible prompt.
   These checks are required before 1.0; current SSH stall testing continues.
 - [ ] Prove bounded shutdown and queue growth, no cross-session input/replies,
   no callbacks after destruction, and a responsive dispatcher under output.
+- [ ] After a local shell or a direct SSH session ends, verify that closing
+  the development window exits the host cleanly. Also exercise window close
+  as session completion arrives. With UI01, verify that a clean shell exit
+  closes its tab, that the last tab closes the window, and that exiting SSH
+  launched from a shell restores that shell.
+  [Reported crash](../validation/2026-12-02-ssh-address-fallback-sl01-4.md#closing-the-window-after-a-session-ends)
 - [ ] Add privacy-aware diagnostics and deterministic session/host-action
   regressions with the implementation. Do not log ordinary terminal content or
   credentials by default.

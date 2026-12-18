@@ -32,10 +32,18 @@ namespace VT7.Host
 
             var assembly = typeof(SshClient).Assembly;
             var informational = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? string.Empty;
-            Require(string.Equals(assembly.GetName().Version?.ToString(), "2026.0.1.0", StringComparison.Ordinal) &&
-                informational.StartsWith("2026.0.1-prerelease.6+f099365c9d", StringComparison.Ordinal),
-                "SSH.NET 2026.0.1-prerelease.6 from f099365 was not loaded.");
-            report.AppendLine("PASS: exact SSH.NET 2026.0.1-prerelease.6 f099365 and its twelve-file net48 runtime closure loaded.");
+#if VT7_ORDERED_DNS
+            const string expectedVersion = "2026.0.1.4";
+            const string expected = "2026.0.1-vt7-sl014-local";
+            const string display = "2026.0.1 with the SL01.4 direct connector";
+#else
+            const string expectedVersion = "2026.0.1.1";
+            const string expected = "2026.0.1.1+eaa52dba95";
+            const string display = "2026.0.1 eaa52dba95";
+#endif
+            Require(string.Equals(assembly.GetName().Version?.ToString(), expectedVersion, StringComparison.Ordinal) &&
+                informational.StartsWith(expected, StringComparison.Ordinal), "Expected SSH.NET build " + expected + ".");
+            report.AppendLine("PASS: exact SSH.NET " + display + " and its twelve-file net48 runtime closure loaded.");
 
             const string fingerprint = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
             Require(SshConnectionOptions.NormalizeFingerprint(" SHA256:" + fingerprint + "= ") == fingerprint,

@@ -1,6 +1,7 @@
 using Renci.SshNet;
 using Renci.SshNet.Common;
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
 using System.Net;
@@ -86,7 +87,14 @@ namespace VT7.Host
         private Exception? _streamError;
         private readonly TimeSpan _connectionTimeout;
         private readonly TimeSpan _phaseTimeout;
+#if VT7_ORDERED_DNS
+        private readonly string? _diagnosticResolverExecutable;
+        private readonly CancellationTokenSource _resolutionClose = new CancellationTokenSource();
+        internal bool ResolverCleanupOverdue { get; private set; }
+        internal int DiagnosticResolverProcessId { get; private set; }
+#else
         private readonly Func<string, CancellationToken, Task<IPAddress[]>> _resolveAddresses;
+#endif
         private SshStartupDeadline? _startupDeadline;
         private CancellationTokenRegistration _callerCancellation;
         private TerminalCloseReason? _closeReason;
@@ -124,7 +132,11 @@ namespace VT7.Host
             HostKeyProblemHandler? hostKeyProblem = null, Func<KnownHostsStoreSnapshot>? knownHostsLoader = null,
             bool observeCertificateKeyExchange = false, TimeSpan? diagnosticConnectionTimeout = null,
             TimeSpan? diagnosticPhaseTimeout = null,
+#if VT7_ORDERED_DNS
+            string? diagnosticResolverExecutable = null)
+#else
             Func<string, CancellationToken, Task<IPAddress[]>>? diagnosticResolver = null)
+#endif
         {
             _options = options ?? throw new ArgumentNullException(nameof(options));
             _trustPrompt = trustPrompt;
@@ -139,10 +151,14 @@ namespace VT7.Host
             _phaseTimeout = diagnosticPhaseTimeout ?? TimeSpan.FromSeconds(15);
             if (_phaseTimeout <= TimeSpan.Zero || _phaseTimeout > TimeSpan.FromSeconds(15))
                 throw new ArgumentOutOfRangeException(nameof(diagnosticPhaseTimeout));
+#if VT7_ORDERED_DNS
+            _diagnosticResolverExecutable = diagnosticResolverExecutable;
+#else
             // Windows 7's resolver has no supported cancellation API here. Join
             // the request and reject its late result rather than abandoning it.
             _resolveAddresses = diagnosticResolver ?? ((host, token) =>
                 Task.Run(() => Dns.GetHostAddresses(host), token));
+#endif
         }
 
         public Guid TransportId { get; } = Guid.NewGuid();
@@ -190,8 +206,31 @@ namespace VT7.Host
                 cancellationToken.ThrowIfCancellationRequested();
                 _knownHostToken = OpenSshHostToken.Create(_options.Host, _options.Port);
                 EnterStartupPhase(SshStartupPhase.Resolution);
+#if VT7_ORDERED_DNS
+                IPAddress[] connectionAddresses;
+                using (var resolution = CancellationTokenSource.CreateLinkedTokenSource(callerToken, _resolutionClose.Token))
+                {
+                    long deadline = startup.DeadlineTimestamp;
+                    long cancelledAt = long.MaxValue;
+                    using var registration = resolution.Token.Register(() =>
+                        Interlocked.Exchange(ref cancelledAt, Stopwatch.GetTimestamp()));
+                    connectionAddresses = SshDnsStartup.Resolve(_options, deadline, resolution.Token,
+                        () => ResolverCleanupOverdue = true, _diagnosticResolverExecutable,
+                        _diagnosticResolverExecutable == null ? null : new Action<int>(id => DiagnosticResolverProcessId = id));
+                    lock (_gate)
+                    {
+                        if (Interlocked.Read(ref cancelledAt) < deadline)
+                            resolution.Token.ThrowIfCancellationRequested();
+                        startup.Check();
+                        resolution.Token.ThrowIfCancellationRequested();
+                        EnterStartupPhase(SshStartupPhase.KnownHosts);
+                    }
+                }
+                var connectionHost = _options.Host;
+#else
                 var connectionHost = await ResolveConnectionHostAsync(startup.Token).ConfigureAwait(false);
                 startup.Check();
+#endif
                 var prompted = false;
                 while (true)
                 {
@@ -202,10 +241,14 @@ namespace VT7.Host
                     ResetAttemptState();
                     ++_connectionGeneration;
                     Exception? attemptError = null;
+                    ConnectionInfo? connection = null;
                     try
                     {
                         EnterStartupPhase(SshStartupPhase.Credentials);
-                        var connection = CreateConnectionInfo(connectionHost);
+                        connection = CreateConnectionInfo(connectionHost);
+#if VT7_ORDERED_DNS
+                        connection.HostAddresses = connectionAddresses;
+#endif
                         startup.Check();
                         var client = new SshClient(connection) { KeepAliveInterval = TimeSpan.FromSeconds(5) };
                         client.HostKeyReceived += OnHostKeyReceived;
@@ -214,7 +257,7 @@ namespace VT7.Host
                         _client = client;
 
                         EnterStartupPhase(SshStartupPhase.Identification);
-                        await client.ConnectAsync(startup.Token).ConfigureAwait(false);
+                        await StableConnectionDeadline.ConnectAsync(client, startup).ConfigureAwait(false);
                         startup.Check();
                         cancellationToken.ThrowIfCancellationRequested();
                         if (!_hostKeySeen || !_hostKeyTrusted || !client.IsConnected || !client.ConnectionInfo.IsAuthenticated)
@@ -230,6 +273,11 @@ namespace VT7.Host
 
                     if (!prompted && CanPromptForUnknownHost())
                     {
+#if VT7_ORDERED_DNS
+                        if (connection?.CurrentServerAddress is not IPAddress selected)
+                            throw new SshTransportException("selected SSH address unavailable");
+                        connectionAddresses = new[] { selected };
+#endif
                         var request = CreateTrustPromptRequest();
                         startup.Pause();
                         _stage = "host-key trust decision";
@@ -308,6 +356,17 @@ namespace VT7.Host
             {
                 var category = Classify(error);
                 var cancelled = cancellationToken.IsCancellationRequested;
+#if VT7_ORDERED_DNS
+                if (_stage == SshStartupDeadline.Name(SshStartupPhase.Resolution))
+                {
+                    if (error is OperationCanceledException)
+                    {
+                        category = "SSH operation cancelled";
+                        cancelled = true;
+                    }
+                    else if (category == SshDnsStartup.TimeoutCategory) cancelled = false;
+                }
+#endif
                 await FinishAsync(new TerminalTransportResult(cancelled ? TerminalTransportResultKind.Cancelled :
                     TerminalTransportResultKind.ConnectionFailure, detail: category),
                     failed: !cancelled, disconnectClient: true).ConfigureAwait(false);
@@ -395,6 +454,9 @@ namespace VT7.Host
                 // continuation finishes. Close still joins those workers and
                 // the writer before Dispose can release their coordination.
                 _closeReason = reason;
+#if VT7_ORDERED_DNS
+                _resolutionClose.Cancel();
+#endif
                 if (!_completion.Task.IsCompleted) State = TerminalTransportState.Closing;
                 _closeTask = Task.Run(() => CloseCoreAsync(reason));
                 return _closeTask;
@@ -573,6 +635,7 @@ namespace VT7.Host
             return connection;
         }
 
+#if !VT7_ORDERED_DNS
         private async Task<string> ResolveConnectionHostAsync(CancellationToken cancellationToken)
         {
             if (_options.AddressFamily == SshAddressFamily.Any) return _options.Host;
@@ -593,6 +656,7 @@ namespace VT7.Host
             if (selected == null) throw new SshTransportException("address-family resolution");
             return selected.ToString();
         }
+#endif
 
         private void OnHostKeyReceived(object? sender, HostKeyEventArgs eventArgs)
         {
@@ -841,6 +905,9 @@ namespace VT7.Host
 
         private void DisposeCoordination()
         {
+#if VT7_ORDERED_DNS
+            _resolutionClose.Dispose();
+#endif
             _lifetime.Dispose();
             _writeGate.Dispose();
             _finishGate.Dispose();

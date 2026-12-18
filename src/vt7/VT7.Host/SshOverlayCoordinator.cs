@@ -18,6 +18,9 @@ namespace VT7.Host
         private readonly HostTrustPromptHandler _trustPrompt;
         private readonly HostKeyProblemHandler _hostKeyProblem;
         private readonly Func<KnownHostsStoreSnapshot>? _knownHostsLoader;
+#if VT7_ORDERED_DNS
+        private readonly string? _diagnosticResolverExecutable;
+#endif
         private readonly TaskCompletionSource<TerminalSession> _sessionReady =
             new TaskCompletionSource<TerminalSession>(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly SemaphoreSlim _requestGate = new SemaphoreSlim(1, 1);
@@ -28,12 +31,19 @@ namespace VT7.Host
         private SshOverlayCoordinator(string? externalPath,
             Func<SshInvocation, Task<SshConnectionOptions?>> prompt,
             HostTrustPromptHandler trustPrompt, HostKeyProblemHandler hostKeyProblem,
-            Func<KnownHostsStoreSnapshot>? knownHostsLoader)
+            Func<KnownHostsStoreSnapshot>? knownHostsLoader
+#if VT7_ORDERED_DNS
+            , string? diagnosticResolverExecutable
+#endif
+            )
         {
             _prompt = prompt ?? throw new ArgumentNullException(nameof(prompt));
             _trustPrompt = trustPrompt ?? throw new ArgumentNullException(nameof(trustPrompt));
             _hostKeyProblem = hostKeyProblem ?? throw new ArgumentNullException(nameof(hostKeyProblem));
             _knownHostsLoader = knownHostsLoader;
+#if VT7_ORDERED_DNS
+            _diagnosticResolverExecutable = diagnosticResolverExecutable;
+#endif
             _broker = new SshShimBroker(RootGeneration, externalPath, WaitForBarrierAsync,
                 HandleEmbeddedAsync, ResumeRootAfterCompleteAsync, continuous: true);
         }
@@ -44,13 +54,21 @@ namespace VT7.Host
         internal static SshOverlayCoordinator? TryCreate(TerminalProfile profile,
             Func<SshInvocation, Task<SshConnectionOptions?>> prompt,
             HostTrustPromptHandler trustPrompt, HostKeyProblemHandler hostKeyProblem,
-            Func<KnownHostsStoreSnapshot>? knownHostsLoader = null)
+            Func<KnownHostsStoreSnapshot>? knownHostsLoader = null
+#if VT7_ORDERED_DNS
+            , string? diagnosticResolverExecutable = null
+#endif
+            )
         {
             if (profile == null) throw new ArgumentNullException(nameof(profile));
             var shim = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "shim", "ssh.exe");
             if (!File.Exists(shim)) return null;
             var external = FindExternalClient(profile, shim);
-            return new SshOverlayCoordinator(external, prompt, trustPrompt, hostKeyProblem, knownHostsLoader);
+            return new SshOverlayCoordinator(external, prompt, trustPrompt, hostKeyProblem, knownHostsLoader
+#if VT7_ORDERED_DNS
+                , diagnosticResolverExecutable
+#endif
+                );
         }
 
         internal TerminalProfile Configure(TerminalProfile profile)
@@ -107,7 +125,11 @@ namespace VT7.Host
                     return 255;
                 }
 
-                var overlay = new SshNetTransport(options, _trustPrompt, _hostKeyProblem, _knownHostsLoader);
+                var overlay = new SshNetTransport(options, _trustPrompt, _hostKeyProblem, _knownHostsLoader
+#if VT7_ORDERED_DNS
+                    , diagnosticResolverExecutable: _diagnosticResolverExecutable
+#endif
+                    );
                 lock (_gate) _overlay = overlay;
                 OverlayStateChanged?.Invoke(true, "Connecting to " + invocation.Destination + "...");
                 try

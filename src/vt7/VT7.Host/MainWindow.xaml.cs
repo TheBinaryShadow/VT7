@@ -516,6 +516,9 @@ namespace VT7.Host
                 return;
             }
 
+#if VT7_ORDERED_DNS
+            lock (VT7.Resolver.ResolverProcess.InheritanceGate)
+#endif
             Process.Start(new ProcessStartInfo("explorer.exe", folder)
             {
                 UseShellExecute = true,

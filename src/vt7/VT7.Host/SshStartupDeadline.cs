@@ -20,11 +20,10 @@ namespace VT7.Host
         private readonly CancellationTokenSource _operation;
         private readonly CancellationToken _token;
         private readonly CancellationTokenSource _stop = new CancellationTokenSource();
-        private readonly Stopwatch _clock = Stopwatch.StartNew();
         private TaskCompletionSource<bool> _changed = NewSignal();
         private readonly Task _watchdog;
         private SshStartupPhase? _phase;
-        private TimeSpan _entered;
+        private long _deadlineTimestamp;
         private string? _expired;
         private bool _stopped;
 
@@ -43,6 +42,9 @@ namespace VT7.Host
         internal CancellationToken Token => _token;
         internal string? ExpiredCategory { get { lock (_gate) { ObserveExpiry(); return _expired; } } }
         internal string CurrentCategory { get { lock (_gate) return _phase.HasValue ? Name(_phase.Value) : "SSH startup"; } }
+#if VT7_ORDERED_DNS
+        internal long DeadlineTimestamp { get { lock (_gate) return _deadlineTimestamp; } }
+#endif
 
         internal void Enter(SshStartupPhase phase)
         {
@@ -61,7 +63,7 @@ namespace VT7.Host
                 // Rekey callbacks must not extend the authentication budget.
                 if (_phase == phase) return true;
                 _phase = phase;
-                _entered = _clock.Elapsed;
+                _deadlineTimestamp = Stopwatch.GetTimestamp() + (long)(_budget.TotalSeconds * Stopwatch.Frequency);
                 SignalChange();
                 return true;
             }
@@ -118,7 +120,9 @@ namespace VT7.Host
                         ObserveExpiry();
                         if (_expired != null) break;
                         changed = _changed.Task;
-                        remaining = _phase.HasValue ? _budget - (_clock.Elapsed - _entered) : Timeout.InfiniteTimeSpan;
+                        remaining = _phase.HasValue
+                            ? TimeSpan.FromSeconds((double)(_deadlineTimestamp - Stopwatch.GetTimestamp()) / Stopwatch.Frequency)
+                            : Timeout.InfiniteTimeSpan;
                     }
                     using var wait = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
                     var delay = Task.Delay(remaining > TimeSpan.Zero || remaining == Timeout.InfiniteTimeSpan ?
@@ -134,7 +138,7 @@ namespace VT7.Host
 
         private void ObserveExpiry()
         {
-            if (!_stopped && _expired == null && _phase.HasValue && _clock.Elapsed - _entered >= _budget)
+            if (!_stopped && _expired == null && _phase.HasValue && Stopwatch.GetTimestamp() >= _deadlineTimestamp)
                 _expired = Name(_phase.Value) + " timeout";
         }
 
@@ -150,10 +154,18 @@ namespace VT7.Host
 
         internal static string Name(SshStartupPhase phase) => phase switch
         {
+#if VT7_ORDERED_DNS
+            SshStartupPhase.Resolution => "name resolution",
+#else
             SshStartupPhase.Resolution => "address-family resolution",
+#endif
             SshStartupPhase.KnownHosts => "known-host store loading",
             SshStartupPhase.Credentials => "authentication setup",
+#if VT7_ORDERED_DNS
+            SshStartupPhase.Identification => "TCP or SSH identification",
+#else
             SshStartupPhase.Identification => "DNS, TCP or SSH identification",
+#endif
             SshStartupPhase.KeyExchange => "SSH key exchange and host-key verification",
             SshStartupPhase.Authentication => "SSH authentication",
             SshStartupPhase.Pty => "remote PTY allocation",

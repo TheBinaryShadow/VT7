@@ -22,7 +22,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SSH.NET" Version="[2026.0.1-prerelease.6]" />
+    <PackageReference Include="SSH.NET" Version="[2026.0.1]" />
     <ProjectReference Include="..\VT7.Native\VT7.Native.vcxproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
       <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>

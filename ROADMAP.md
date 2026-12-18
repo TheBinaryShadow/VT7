@@ -14,8 +14,12 @@ not close its entire milestone.
 passes 51 self-test/main-test stages and 36 paired authentication/PTY stall cases
 across LEOPARD, NESSY and TURTLE. The fixture is shut down. SL01.1, bounded
 SL01.2 and KH01.1-KH01.5 remain accepted within their recorded scopes.
-The broader SL01 lifecycle gate still has open DNS, I/O, rekey and exit-status
-requirements; the next development step is to define its next bounded slice.
+I adopted official SSH.NET 2026.0.1 with the tested VT7 deadline handling.
+SL01.4 candidate 0.2 integrates the helper and ordered-address connector.
+It passes the WOLF package checks. The Windows 7 timing gates remain open.
+Later SL01 work covers stalled I/O,
+final output drain, silent connection loss, rekey and remote exit status.
+[SL01.4 candidate and results](doc/vt7/validation/2026-12-03-ssh-dns-sl01-4-candidate.md)
 
 The [handoff](doc/vt7/HANDOFF.md) is the place for the current candidate and next
 action. Dated [validation records](doc/vt7/validation/README.md) retain failures,

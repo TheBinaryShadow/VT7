@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <StartupObject>VT7.ResolverChecks.Checks</StartupObject>
+    <Nullable>enable</Nullable>
+    <OutputPath>$(VT7ArtifactsRoot)sl01-4-resolver-checks\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/vt7/VT7.Resolver/*.cs" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

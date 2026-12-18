@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>VT7.Host</AssemblyName>
+    <RootNamespace>VT7.Host</RootNamespace>
+    <Platforms>x64</Platforms>
+    <Nullable>enable</Nullable>
+    <HostSource>$(VT7RepositoryRoot)src\vt7\VT7.Host\</HostSource>
+    <ApplicationManifest>$(HostSource)app.manifest</ApplicationManifest>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <RestoreSources>https://api.nuget.org/v3/index.json</RestoreSources>
+    <RestorePackagesPath>$(QualificationRoot)nuget</RestorePackagesPath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <OutputPath>$(QualificationRoot)bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <InformationalVersion>0.16.0-sshnet-stable-qualification</InformationalVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(VT7OrderedDns)' == 'true'">
+    <DefineConstants>$(DefineConstants);VT7_ORDERED_DNS</DefineConstants>
+    <InformationalVersion>0.16.0-sl01-4-dns-candidate</InformationalVersion>
+    <RestorePackagesPath>$(VT7ArtifactsRoot)deps\nuget</RestorePackagesPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(HostSource)*.cs" Link="%(Filename)%(Extension)" />
+    <ApplicationDefinition Include="$(HostSource)App.xaml" Link="App.xaml" />
+    <Page Include="$(HostSource)MainWindow.xaml" Link="MainWindow.xaml" />
+    <PackageReference Include="SSH.NET" Version="[2026.0.1]">
+      <ExcludeAssets Condition="'$(VT7OrderedDns)' == 'true'">compile;runtime</ExcludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(VT7OrderedDns)' == 'true'">
+    <Reference Include="Renci.SshNet">
+      <HintPath>$(VT7EndpointAssembly)</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Compile Include="$(VT7RepositoryRoot)src\vt7\VT7.Resolver\Resolver*.cs" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

@@ -137,6 +137,14 @@ finished experience must satisfy SSHUX01 below before Milestone 7 polish.
     and [candidate procedure](../validation/2026-10-12-ssh-authenticated-startup-stalls-sl01-3.md).
     Hard real DNS completion/shutdown bounds and remaining I/O/rekey/exit-status
     gates remain open; these checks do not establish immediate cancellation.
+  - [ ] **SL01.4** covers cancelling SSH during hostname resolution. I will move
+    Windows lookups into an owned helper and qualify DNS timeout, return to the
+    original typed shell and window close on all three targets. The
+    [technical specification](../architecture/2026-12-02-ssh-dns-cancellation-sl01-4.md)
+    defines the timing gates, hostname trust rules and live DNS fixture.
+    I adopted official SSH.NET 2026.0.1 and integrated the helper with the
+    tested ordered-address patch in [candidate 0.2](../validation/2026-12-03-ssh-dns-sl01-4-candidate.md).
+    The packaged WOLF checks pass. The three-machine timing matrix is open.
 - [x] Accept the bounded 0.8.0 direct-profile trust/authentication, Unicode,
   output/scrollback, resize, EOF, idle-close and local-profile-isolation matrix on
   Windows 7. See the

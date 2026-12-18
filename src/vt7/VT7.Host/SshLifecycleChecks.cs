@@ -104,8 +104,17 @@ namespace VT7.Host
             await PhasePolicy(report);
             await PhaseDeadline(report, keyExchange: false);
             await PhaseDeadline(report, keyExchange: true);
+#if VT7_ORDERED_DNS
+            await HeldDns(report, cancel: false);
+            await HeldDns(report, cancel: true);
+            await CloseStartingWindow(report, dns: true);
+            await TypedDnsRecovery(report, cancel: true);
+            await TypedDnsRecovery(report, cancel: false);
+            await ResolvedHostname(report);
+#else
             await LateResolver(report, cancel: false);
             await LateResolver(report, cancel: true);
+#endif
             await LateLocalSetup(report);
             await StartupDeadline(report);
             await CancelStartup(report, caller: true, keyExchange: false);
@@ -228,6 +237,87 @@ namespace VT7.Host
                 " deadline joins startup and reports the expired phase without a late running state.");
         }
 
+#if VT7_ORDERED_DNS
+        private sealed class HeldLookup : IDisposable
+        {
+            internal string Host { get; } = "hold-" + Guid.NewGuid().ToString("N");
+            internal string Helper { get; } = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "tests", "VT7.ResolverChecks.exe");
+            private readonly EventWaitHandle _ready;
+            private readonly EventWaitHandle _release;
+
+            internal HeldLookup()
+            {
+                var name = @"Local\VT7.ResolverChecks." + Host;
+                _ready = new EventWaitHandle(false, EventResetMode.ManualReset, name);
+                _release = new EventWaitHandle(false, EventResetMode.ManualReset, name + "-release");
+            }
+
+            internal Task WaitAsync() => Task.Run(() => Require(_ready.WaitOne(12000), "helper entered lookup"));
+
+            public void Dispose()
+            {
+                _release.Set();
+                _release.Dispose();
+                _ready.Dispose();
+            }
+        }
+
+        private static async Task HeldDns(StringBuilder report, bool cancel)
+        {
+            using var held = new HeldLookup();
+            using var peer = new Peer();
+            using var caller = new CancellationTokenSource();
+            using var transport = new SshNetTransport(Options(peer.Port, held.Host),
+                diagnosticResolverExecutable: held.Helper);
+            var output = new Output();
+            var watch = Stopwatch.StartNew();
+            var startup = transport.StartAsync(Context(), output, caller.Token);
+            await held.WaitAsync();
+            await WaitFor(() => transport.DiagnosticResolverProcessId > 0);
+            using var child = Process.GetProcessById(transport.DiagnosticResolverProcessId);
+            _ = child.Handle;
+            if (cancel)
+            {
+                watch.Restart();
+                caller.Cancel();
+                var close = transport.CloseAsync(TerminalCloseReason.Cancelled, CancellationToken.None);
+                Require(ReferenceEquals(close, transport.CloseAsync(TerminalCloseReason.Normal, CancellationToken.None)),
+                    "DNS close callers join the same task");
+                await Deadline(close);
+                await ExpectCancelled(startup);
+                Require((await transport.Completion).Kind == TerminalTransportResultKind.Cancelled &&
+                    watch.Elapsed < TimeSpan.FromSeconds(5), "bounded cancellation");
+            }
+            else
+            {
+                SshTransportException? error = null;
+                try { await Deadline(startup, "DNS production deadline", 21000); }
+                catch (SshTransportException failure) { error = failure; }
+                Require(error?.Category == SshDnsStartup.TimeoutCategory &&
+                    (await transport.Completion).Kind == TerminalTransportResultKind.ConnectionFailure &&
+                    watch.Elapsed >= TimeSpan.FromSeconds(15) && watch.Elapsed < TimeSpan.FromSeconds(20),
+                    "bounded DNS timeout");
+            }
+            Require(child.HasExited && !transport.ResolverCleanupOverdue &&
+                !peer.Accepted.Task.IsCompleted && output.Bytes == 0, "joined DNS helper and zero TCP accepts");
+            report.AppendLine("PASS: SL01.4 held resolver " + (cancel ? "cancellation" : "deadline") +
+                " joined the original process with zero SSH accepts; elapsedMs=" + watch.ElapsedMilliseconds);
+        }
+
+        private static async Task ResolvedHostname(StringBuilder report)
+        {
+            using var peer = new Peer();
+            using var transport = new SshNetTransport(Options(peer.Port, "localhost"),
+                diagnosticConnectionTimeout: TimeSpan.FromSeconds(2));
+            using var caller = new CancellationTokenSource();
+            var startup = transport.StartAsync(Context(), new Output(), caller.Token);
+            await Deadline(peer.Accepted.Task);
+            caller.Cancel();
+            await ExpectCancelled(startup);
+            await transport.CloseAsync(TerminalCloseReason.Cancelled, CancellationToken.None);
+            report.AppendLine("PASS: SL01.4 actual Windows localhost lookup handed ordered addresses to the SSH socket.");
+        }
+#else
         private static async Task LateResolver(StringBuilder report, bool cancel)
         {
             var entered = NewCompletion();
@@ -273,6 +363,7 @@ namespace VT7.Host
             report.AppendLine("PASS: SL01.2 late resolver " + (cancel ? "cancellation" : "deadline") +
                 " joins the pending request and rejects its result before creating an SSH client; OS resolver completion latency is not bounded by this test.");
         }
+#endif
 
         private static async Task LateLocalSetup(StringBuilder report)
         {
@@ -292,12 +383,12 @@ namespace VT7.Host
             report.AppendLine("PASS: SL01.2 late synchronous known-host loading is joined and rejected before networking; local filesystem latency is not forcibly interrupted.");
         }
 
-        private static SshConnectionOptions Options(int port)
+        private static SshConnectionOptions Options(int port, string host = "127.0.0.1")
         {
             using var secret = new SecureString();
             foreach (var character in "SL01_PRIVATE_SENTINEL") secret.AppendChar(character);
             secret.MakeReadOnly();
-            return new SshConnectionOptions("127.0.0.1", port, "sl01-fixture", string.Empty,
+            return new SshConnectionOptions(host, port, "sl01-fixture", string.Empty,
                 SshAuthenticationKind.Password, null, secret, SshAddressFamily.IPv4);
         }
 
@@ -313,7 +404,8 @@ namespace VT7.Host
             SshTransportException? error = null;
             try { await Deadline(transport.StartAsync(Context(), output, CancellationToken.None)); }
             catch (SshTransportException failure) { error = failure; }
-            Require(peer.Accepted.Task.Status == TaskStatus.RanToCompletion && error?.Category == "DNS, TCP or SSH identification timeout" &&
+            Require(peer.Accepted.Task.Status == TaskStatus.RanToCompletion &&
+                error?.Category == SshStartupDeadline.Name(SshStartupPhase.Identification) + " timeout" &&
                 transport.State == TerminalTransportState.Failed && output.Bytes == 0 &&
                 (await transport.Completion).Kind == TerminalTransportResultKind.ConnectionFailure && watch.ElapsedMilliseconds < 6000,
                 "stalled identification deadline and safe timeout category");
@@ -415,10 +507,20 @@ namespace VT7.Host
             report.AppendLine("PASS: SL01.1 failed outbound queue is retired, old input is not replayed, and the original root recovers.");
         }
 
-        private static async Task CloseStartingWindow(StringBuilder report)
+        private static async Task CloseStartingWindow(StringBuilder report
+#if VT7_ORDERED_DNS
+            , bool dns = false
+#endif
+            )
         {
             using var peer = new Peer();
+#if VT7_ORDERED_DNS
+            using var held = dns ? new HeldLookup() : null;
+            using var transport = held == null ? Transport(peer.Port) : new SshNetTransport(Options(peer.Port, held.Host),
+                diagnosticResolverExecutable: held.Helper);
+#else
             using var transport = Transport(peer.Port);
+#endif
             var window = new MainWindow { Opacity = 0, ShowActivated = false, ShowInTaskbar = false };
             var closed = NewCompletion();
             window.Closed += (_, _) => closed.TrySetResult(true);
@@ -428,16 +530,83 @@ namespace VT7.Host
                 await window.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
                 Require(window.Viewport != null, "window lifecycle fixture viewport");
                 var startup = window.StartTransportForLifecycleTestAsync(transport);
-                await Deadline(peer.Accepted.Task);
+#if VT7_ORDERED_DNS
+                if (held != null)
+                {
+                    await held.WaitAsync();
+                    await WaitFor(() => transport.DiagnosticResolverProcessId > 0);
+                }
+                else
+#endif
+                    await Deadline(peer.Accepted.Task);
+#if VT7_ORDERED_DNS
+                using var helperProcess = dns ? Process.GetProcessById(transport.DiagnosticResolverProcessId) : null;
+                _ = helperProcess?.Handle;
+                var watch = Stopwatch.StartNew();
+#endif
                 window.Close();
                 await Deadline(closed.Task);
                 await Deadline(startup);
                 Require(transport.State == TerminalTransportState.Closed && window.Viewport == null,
                     "closing window joins its pending SSH session before releasing presentation");
+#if VT7_ORDERED_DNS
+                if (dns)
+                {
+                    Require(helperProcess!.HasExited && !transport.ResolverCleanupOverdue && !peer.Accepted.Task.IsCompleted &&
+                        watch.Elapsed < TimeSpan.FromSeconds(5), "window close joins DNS owner");
+                    report.AppendLine("PASS: SL01.4 window close during DNS joined the original helper with zero SSH accepts; elapsedMs=" +
+                        watch.ElapsedMilliseconds);
+                }
+#endif
             }
             finally { if (!closed.Task.IsCompleted) window.Close(); }
             report.AppendLine("PASS: SL01.1 closing a window during SSH startup joins cancellation before destroying its viewport.");
         }
+
+#if VT7_ORDERED_DNS
+        private static async Task TypedDnsRecovery(StringBuilder report, bool cancel)
+        {
+            using var held = new HeldLookup();
+            using var peer = new Peer();
+            using var document = new TerminalDocument(loadDemonstration: false);
+            var profile = TerminalProfile.CreateCommandPrompt();
+            using var coordinator = SshOverlayCoordinator.TryCreate(profile,
+                invocation => Task.FromResult<SshConnectionOptions?>(Options(invocation.Port, invocation.Destination)),
+                (_, _) => throw new InvalidOperationException("Unexpected DNS trust prompt."),
+                (_, _) => throw new InvalidOperationException("Unexpected DNS management prompt."),
+                diagnosticResolverExecutable: held.Helper) ?? throw new InvalidOperationException("Bundled shim is missing.");
+            var root = new WinPtyTransport(coordinator.Configure(profile));
+            using var session = new TerminalSession(document, root);
+            await session.StartAsync();
+            coordinator.Attach(session, root.Snapshot.ProcessId);
+            int rootPid = root.Snapshot.ProcessId;
+            var readyMarker = "VT7_DNS_READY_" + Guid.NewGuid().ToString("N");
+            var ready = session.WaitForCommittedOutputAsync(session.RootGeneration, readyMarker);
+            Enqueue(session, "echo " + readyMarker + "\r");
+            await Deadline(ready, "typed DNS local readiness");
+            var watch = Stopwatch.StartNew();
+            Enqueue(session, "ssh -p " + peer.Port + " sl01-fixture@" + held.Host + "\r");
+            await held.WaitAsync();
+            if (cancel)
+            {
+                watch.Restart();
+                await Deadline(coordinator.DisconnectAsync(), "typed DNS cancellation", 5000);
+            }
+            await WaitFor(() => session.State == TerminalSessionState.RunningRoot && !coordinator.IsOverlayRunning &&
+                session.Outbound.Generation > 1, cancel ? 5000 : 20000);
+            var marker = "VT7_DNS_RETURN_" + Guid.NewGuid().ToString("N");
+            var committed = session.WaitForCommittedOutputAsync(session.RootGeneration, marker + "_255");
+            Enqueue(session, "echo " + marker + "_%ERRORLEVEL%\r");
+            await Deadline(committed, "typed DNS status 255", 5000);
+            Require(root.Snapshot.ProcessId == rootPid && !peer.Accepted.Task.IsCompleted &&
+                (cancel ? watch.Elapsed < TimeSpan.FromSeconds(5) :
+                    watch.Elapsed >= TimeSpan.FromSeconds(15) && watch.Elapsed < TimeSpan.FromSeconds(20)),
+                "typed DNS bounded recovery and original PID");
+            await session.CloseAsync();
+            report.AppendLine("PASS: SL01.4 typed DNS " + (cancel ? "cancellation" : "deadline") +
+                " returned 255 to the original CMD with zero SSH accepts; elapsedMs=" + watch.ElapsedMilliseconds);
+        }
+#endif
 
         private static async Task TypedRecovery(TerminalProfile profile, bool cancel, bool timeout = false)
         {

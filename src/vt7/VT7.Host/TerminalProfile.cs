@@ -163,7 +163,13 @@ namespace VT7.Host
                 RedirectStandardOutput = true,
             };
             Process process;
-            try { process = Process.Start(start) ?? throw new InvalidOperationException("Windows PowerShell could not start."); }
+            try
+            {
+#if VT7_ORDERED_DNS
+                lock (VT7.Resolver.ResolverProcess.InheritanceGate)
+#endif
+                process = Process.Start(start) ?? throw new InvalidOperationException("Windows PowerShell could not start.");
+            }
             catch (Win32Exception ex) { throw new InvalidOperationException("Windows PowerShell version detection could not start.", ex); }
             using (process)
             {
